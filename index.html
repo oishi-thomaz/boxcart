@@ -6,7 +6,7 @@
 <meta property="og:title" content="太陽の亀塔">
 <meta property="og:description" content="ぐるぐる回して見られるボックスカートの3Dモデル">
 <meta property="og:url" content="https://oishi-thomaz.github.io/boxcart/">
-<meta property="og:image" content="https://oishi-thomaz.github.io/boxcart/ogp.jpg?v=4">
+<meta property="og:image" content="https://oishi-thomaz.github.io/boxcart/ogp.jpg?v=5">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="noindex">
 <style>
@@ -26,6 +26,8 @@ progress{width:220px;height:10px;accent-color:var(--on)}
 nav{position:absolute;z-index:2;left:0;right:0;bottom:0;pointer-events:none;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:8px 12px max(14px,env(safe-area-inset-bottom))}
 button{pointer-events:auto;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--chip);color:var(--ink);font:700 15px/1 inherit;font-family:inherit;cursor:pointer}
 button[aria-pressed=true]{background:var(--on);color:#fff}
+#b-fire{background:#0b6fc2;color:#fff}
+#b-fire:active{transform:scale(.94)}
 button:focus-visible,canvas:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
@@ -82,13 +84,38 @@ try {
   for (const [id, t, on, f] of [['b-people', '乗員を表示', true, showPeople], ['b-spin', '自動回転', false, spin]]) {
     const b = document.createElement('button'); b.id = id; b.textContent = t; b.setAttribute('aria-pressed', on); b.onclick = () => f(b.getAttribute('aria-pressed') !== 'true'); $('nav').append(b);
   }
+  // water: a short squirt from the top of every helmet
+  const MAXD = 2600, drops = [], jets = [], DM = new THREE.Object3D(), UP = new THREE.Vector3(0, 1, 0), tv = new THREE.Vector3();
+  const water = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x9fdcff, emissive: 0x2a7fb8, emissiveIntensity: .35, roughness: .08, transparent: true, opacity: .88 }), MAXD);
+  water.count = 0; water.frustumCulled = false; scene.add(water);
+  let heads = [];
+  const rnd = k => (Math.random() - .5) * k;
+  const fire = () => {
+    if (!heads.length) return; showPeople(true);
+    heads.forEach((h, i) => jets.push({ h, t: -i * .07, len: .5, owe: 0 }));
+  };
+  const flow = dt => {
+    for (let j = jets.length - 1; j >= 0; j--) {
+      const J = jets[j]; J.t += dt; if (J.t < 0) continue; if (J.t > J.len) { jets.splice(j, 1); continue; }
+      const push = Math.sin(Math.PI * Math.min(1, J.t / J.len * .82 + .18)), q = J.h.getWorldQuaternion(new THREE.Quaternion());
+      J.owe += dt * 300;
+      while (J.owe > 1 && drops.length < MAXD) { J.owe--; const p = J.h.localToWorld(new THREE.Vector3(rnd(.012), .292, rnd(.012))), v = new THREE.Vector3(rnd(.42), 2.7 + 1.6 * push + rnd(.35), .75 + .55 * push + rnd(.42)).applyQuaternion(q), b = Math.random() * dt; p.addScaledVector(v, b); drops.push({ p, v, r: .010 + Math.random() * .013, s: 0 }); }
+    }
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const d = drops[i]; d.v.y -= 9.8 * dt; d.p.addScaledVector(d.v, dt);
+      if (d.p.y < .012) { if (d.s || drops.length > MAXD - 4) { drops[i] = drops[drops.length - 1]; drops.pop(); } else { for (let k = 0; k < 2; k++) drops.push({ p: d.p.clone().setY(.02), v: new THREE.Vector3(rnd(1.5), .7 + Math.random() * .8, rnd(1.5)), r: d.r * .55, s: 1 }); drops[i] = drops[drops.length - 1]; drops.pop(); } }
+    }
+    drops.forEach((d, i) => { const sp = d.v.length(); DM.position.copy(d.p); DM.quaternion.setFromUnitVectors(UP, tv.copy(d.v).divideScalar(sp || 1)); DM.scale.set(d.r, d.r * (1 + sp * .32), d.r); DM.updateMatrix(); water.setMatrixAt(i, DM.matrix); });
+    water.count = drops.length; if (drops.length) water.instanceMatrix.needsUpdate = true;
+  };
+  { const b = document.createElement('button'); b.id = 'b-fire'; b.textContent = '発射！'; b.onclick = fire; $('nav').append(b); }
   ctl.addEventListener('start', () => { goal = null; touched = true; mark(); });
   const ro = new ResizeObserver(() => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (!touched) go(cur, true); });
   ro.observe(stage); go(cur, true);
 
   // read with byte progress
-  const res = await fetch('model.json?v=4'); if (!res.ok) throw new Error('HTTP ' + res.status);
-  const total = 8599366, rd = res.body.getReader(), parts = []; let got = 0;
+  const res = await fetch('model.json?v=5'); if (!res.ok) throw new Error('HTTP ' + res.status);
+  const total = 8599365, rd = res.body.getReader(), parts = []; let got = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; $('bar').value = Math.min(100, got / total * 100); }
   // model.json is a glTF scene with its geometry inline; pack it as GLB in memory for the loader (textures stay as png files)
   const gltf = JSON.parse(await new Blob(parts).text()), b64 = atob(gltf.buffers[0].uri.split(',')[1]);
@@ -103,13 +130,16 @@ try {
   people = [];
   g.scene.traverse(o => {
     if (/^PERSON_/.test(o.name)) people.push(o);
+    if (/_HEAD$/.test(o.name)) heads.push(o);
     if (o.isMesh) { const clear = o.material.transparent; o.castShadow = !clear; o.receiveShadow = !clear; if (clear) o.material.depthWrite = false; if (o.material.map) o.material.map.anisotropy = 8; }
   });
   scene.add(g.scene); r.shadowMap.needsUpdate = true; $('msg').hidden = true;
-  r.setAnimationLoop(() => {
+  let tPrev = 0;
+  r.setAnimationLoop(now => {
+    const dt = Math.min(.05, (now - tPrev) / 1000); tPrev = now; if (jets.length || drops.length || water.count) flow(dt);
     if (goal) { cam.position.lerp(goal.p, .12); ctl.target.lerp(goal.t, .12); if (cam.position.distanceTo(goal.p) < .004) goal = null; }
     ctl.update(); r.render(scene, cam);
   });
-  self.ready3d = true;
+  self.ready3d = true; self.boxcartFlow = flow;
 } catch (e) { console.error(e); fail('3Dモデルを表示できませんでした。ページを再読み込みしてください'); }
 </script></body></html>
