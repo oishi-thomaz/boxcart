@@ -6,7 +6,7 @@
 <meta property="og:title" content="太陽の亀塔">
 <meta property="og:description" content="ぐるぐる回して見られるボックスカートの3Dモデル">
 <meta property="og:url" content="https://oishi-thomaz.github.io/boxcart/">
-<meta property="og:image" content="https://oishi-thomaz.github.io/boxcart/ogp.jpg">
+<meta property="og:image" content="https://oishi-thomaz.github.io/boxcart/ogp.jpg?v=2">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="noindex">
 <style>
@@ -65,7 +65,7 @@ try {
   // position direction, target, width in metres that must stay in frame. front of the car = -x, near side = +z
   const V = {
     '全体': [[-5, 1.5, 5.2], [.62, .95, .75], 5.6], '正面': [[-6, .9, .7], [-.6, .85, 0], 2.5], '横': [[0, .5, 6], [.2, 1.0, 0], 4.5],
-    '後ろ': [[5.6, 2, -4.6], [.5, .95, .2], 4.6], '運転席': [[-2.3, 2.1, 2.7], [.35, 1.0, 0], 2.3], '乗員': [[-3, .5, 4], [2.08, 1.05, 1.78], 2.3]
+    '後ろ': [[5.6, 2, -4.6], [.5, .95, .2], 4.6], '運転席': [[-2.3, 2.1, 2.7], [.35, 1.0, 0], 2.3], '乗員': [[-3.6, 1.5, 4], [.98, 1.15, .1], 4.3]
   };
   let goal = null, cur = '全体', people, touched = false;
   const place = name => {
@@ -87,8 +87,8 @@ try {
   ro.observe(stage); go(cur, true);
 
   // read with byte progress
-  const res = await fetch('model.json'); if (!res.ok) throw new Error('HTTP ' + res.status);
-  const total = 7022445, rd = res.body.getReader(), parts = []; let got = 0;
+  const res = await fetch('model.json?v=2'); if (!res.ok) throw new Error('HTTP ' + res.status);
+  const total = 8605459, rd = res.body.getReader(), parts = []; let got = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; $('bar').value = Math.min(100, got / total * 100); }
   // model.json is a glTF scene with its geometry inline; pack it as GLB in memory for the loader (textures stay as png files)
   const gltf = JSON.parse(await new Blob(parts).text()), b64 = atob(gltf.buffers[0].uri.split(',')[1]);
